@@ -1,0 +1,579 @@
+{
+  "name": "Recipe_Assistant_Slack",
+  "nodes": [
+    {
+      "parameters": {
+        "trigger": [
+          "any_event"
+        ],
+        "watchWorkspace": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.slackTrigger",
+      "typeVersion": 1,
+      "position": [
+        -112,
+        -112
+      ],
+      "id": "78005884-6ae9-4656-acff-5876550807c8",
+      "name": "Slack Trigger",
+      "webhookId": "25ea1108-34f8-4c5c-b6fc-8c724cb31ded",
+      "credentials": {
+        "slackApi": {
+          "id": "NA89e64h7J2ubw6x",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1jb3eEHujWNq0Mk7F17SVI-ily843O1GZJYq2uKORvw4",
+          "mode": "list",
+          "cachedResultName": "Untitled spreadsheet",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1jb3eEHujWNq0Mk7F17SVI-ily843O1GZJYq2uKORvw4/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Menu",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1jb3eEHujWNq0Mk7F17SVI-ily843O1GZJYq2uKORvw4/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        560,
+        -112
+      ],
+      "id": "9b49b41f-a0e5-4805-be91-0001d86b0436",
+      "name": "Get row(s) in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "ypHZTGKa4QtcUraI",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. Read the selected Radio Button value from the Slack form node\nconst waitItem = $('Send message and wait for response').first().json;\nconst rawReply = waitItem.data?.['Food Category'] || '';\n\nconst userInput = rawReply\n  .toString()\n  .toLowerCase()\n  .trim();\n\nconsole.log('🔍 Selected Category:', userInput);\n\n// 2. Get all recipes from Google Sheets\nconst allRecipes = $input.all();\n\n// 3. Filter matching rows\nconst matches = allRecipes.filter(item => {\n  const category = (item.json.Category || '').toLowerCase();\n  const name = (item.json.Recipe_Name || '').toLowerCase();\n  return userInput && (category.includes(userInput) || name.includes(userInput));\n});\n\nconsole.log(`✅ Found ${matches.length} matches`);\n\n// 4. Never return [] in n8n\nif (matches.length === 0) {\n  return [{\n    json: {\n      isNoResults: true,\n      selectedCategory: rawReply,\n      Recipe_Name: null\n    }\n  }];\n}\n\nreturn matches;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        784,
+        -112
+      ],
+      "id": "60f64d41-e197-4853-b04b-b1c6fee6804e",
+      "name": "Code in JavaScript",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst selected = $('Send message and wait for response').first().json.data?.['Food Category'] || 'your selection';\n\nif (items.length === 1 && items[0].json.isNoResults === true) {\n  return [{\n    json: {\n      slackMessage: `🤷 Sorry, I couldn't find any recipes matching *${selected}*.`\n    }\n  }];\n}\n\nlet message = `Here are the *${selected}* recipes I found:\\n\\n`;\nitems.forEach((item, index) => {\n  message += `${index + 1}. ${item.json.Recipe_Name}\\n`;\n});\n\nreturn [{ json: { slackMessage: message } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1008,
+        -112
+      ],
+      "id": "99f1d083-8b2e-4d99-8d61-10db1ca408bf",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "d1c8e01b-93ae-4b72-8b25-1ee19290de90",
+              "leftValue": "={{ $json.user }}",
+              "rightValue": "B0D05E9E1AA",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        112,
+        -112
+      ],
+      "id": "b1bb95c5-d611-4760-b930-c7fef62f128e",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Slack Trigger').first().json.channel }}",
+          "mode": "id"
+        },
+        "message": "Hello! 👋 Welcome to Recipe Assistant. What category or recipe are you looking for? (Chicken, Vegetarian, or Seafood)",
+        "responseType": "customForm",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Food Category",
+              "fieldType": "radio",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Chicken"
+                  },
+                  {
+                    "option": "Seafood"
+                  },
+                  {
+                    "option": "Vegetarian"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        336,
+        -112
+      ],
+      "id": "8f0bb17b-4deb-45b6-bd77-0456852c8f63",
+      "name": "Send message and wait for response",
+      "webhookId": "b8ed993b-8721-40c7-941e-350be636289d",
+      "credentials": {
+        "slackApi": {
+          "id": "NA89e64h7J2ubw6x",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Slack Trigger').first().json.channel }}",
+          "mode": "id"
+        },
+        "message": "=Which recipe would you like ingredients for? ({{ $('Code in JavaScript').all().map(i => i.json.Recipe_Name).filter(Boolean).join(', ') }})\n",
+        "responseType": "customForm",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Selected Recipe"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        1232,
+        -112
+      ],
+      "id": "41b3a0ba-e25c-4d20-a6a2-c9a060d77126",
+      "name": "Send message and wait for response1",
+      "webhookId": "44b4e1e9-bf8f-48aa-aa57-4085bfc7d86e",
+      "credentials": {
+        "slackApi": {
+          "id": "NA89e64h7J2ubw6x",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const waitItem = $('Send message and wait for response1').first().json;\nconst data = waitItem.data || {};\n\nconst selectedRecipe = (\n  data['Selected Recipe'] ||\n  data.recipe ||\n  data.text ||\n  ''\n)\n  .toString()\n  .replace(/^\\d+\\.\\s*/, '')\n  .trim();\n\nreturn [{\n  json: {\n    selectedRecipe,\n    category: $('Send message and wait for response').first().json.data?.['Food Category'] || ''\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1456,
+        -112
+      ],
+      "id": "a7eb6de8-3b02-4134-8bb6-e33a54a2bef3",
+      "name": "Code in JavaScript2"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4.1-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4.1-MINI"
+        },
+        "responses": {
+          "values": [
+            {
+              "content": "=For the recipe \"{{ $json.selectedRecipe }}\" (2–4 servings), return ONLY a valid JSON object with no markdown fences and no extra text, using this exact structure:\n{\n  \"ingredients\": \"- item 1\\n- item 2\\n...\",\n  \"preparation\": \"1. Step one...\\n2. Step two...\\n...\"\n}\n"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.3,
+      "position": [
+        1680,
+        -112
+      ],
+      "id": "612c37a7-7417-4302-9107-e67c2361a35c",
+      "name": "Message a model",
+      "credentials": {
+        "openAiApi": {
+          "id": "i7tNB1erveuiY228",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const rawText =\n  $json.output?.[0]?.content?.[0]?.text ??\n  $json.message?.content ??\n  $json.text ??\n  '';\n\n// Strip accidental ```json ... ``` fences if the model adds them\nconst cleaned = rawText\n  .replace(/```json\\s*/gi, '')\n  .replace(/```/g, '')\n  .trim();\n\nlet parsed;\ntry {\n  parsed = JSON.parse(cleaned);\n} catch (e) {\n  // Fallback if model returned plain text instead of strict JSON\n  parsed = {\n    ingredients: cleaned,\n    preparation: 'Preparation steps were not returned in JSON format.'\n  };\n}\n\nreturn [{\n  json: {\n    selectedRecipe: $('Code in JavaScript2').first().json.selectedRecipe,\n    ingredients: parsed.ingredients || '',\n    preparation: parsed.preparation || ''\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2032,
+        -112
+      ],
+      "id": "fb41ff76-8a67-479b-ab5e-af9038ea5e65",
+      "name": "Code in JavaScript3"
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Slack Trigger').first().json.channel }}",
+          "mode": "id"
+        },
+        "message": "=*Ingredients for {{ $json.selectedRecipe }}:*\n\n{{ $json.ingredients }}\n\nDo you need the full recipe and preparation method sent to your Gmail?\n",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "Yes, send to Gmail",
+            "disapproveLabel": "No, thanks"
+          }
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        2256,
+        -112
+      ],
+      "id": "3fb6bd7d-24e6-45b2-966c-24a8e42f50bd",
+      "name": "Send message and wait for response3",
+      "webhookId": "a9fe4137-59bc-498a-9cd3-edd135629e18",
+      "credentials": {
+        "slackApi": {
+          "id": "NA89e64h7J2ubw6x",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "af51c191-baf1-4c8d-8377-8301dab31fb8",
+              "leftValue": "={{ $json.data.approved }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2480,
+        -112
+      ],
+      "id": "0985aa44-c28f-49d9-b110-810379ef271b",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "sendTo": "satishkumarjayabal@gmail.com",
+        "subject": "=Full Recipe: {{ $('Code in JavaScript3').first().json.selectedRecipe }}",
+        "message": "=<div style=\"font-family: Arial, sans-serif; line-height: 1.6; color: #333;\">\n  <h2 style=\"color: #d35400; margin-bottom: 8px;\">\n    {{ $('Code in JavaScript3').first().json.selectedRecipe }}\n  </h2>\n\n  <h3 style=\"margin-top: 16px; margin-bottom: 8px;\">Ingredients</h3>\n  <ul style=\"margin-top: 0; padding-left: 20px;\">\n    {{ $('Code in JavaScript3').first().json.ingredients\n      .split(/\\n|(?=\\s-\\s)/)\n      .map(i => i.replace(/^-+\\s*/, '').trim())\n      .filter(Boolean)\n      .map(i => `<li>${i}</li>`)\n      .join('') }}\n  </ul>\n\n  <h3 style=\"margin-top: 16px; margin-bottom: 8px;\">Preparation Method</h3>\n  <ol style=\"margin-top: 0; padding-left: 20px;\">\n    {{ $('Code in JavaScript3').first().json.preparation\n      .split(/\\n|(?=\\d+\\.\\s)/)\n      .map(s => s.replace(/^\\d+\\.\\s*/, '').trim())\n      .filter(Boolean)\n      .map(s => `<li style=\"margin-bottom: 6px;\">${s}</li>`)\n      .join('') }}\n  </ol>\n\n  <p style=\"margin-top: 20px; font-size: 13px; color: #777;\">\n    Enjoy your meal! — Recipe Assistant\n  </p>\n</div>\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.3,
+      "position": [
+        2704,
+        -208
+      ],
+      "id": "809679eb-b9ab-4eb2-ba84-f9580a8fd321",
+      "name": "Send a message",
+      "webhookId": "576be078-58e1-445c-9fd1-d0cfcf3f8cfa",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "TWvqYetG7TLO04qY",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Slack Trigger').first().json.channel }}",
+          "mode": "id"
+        },
+        "text": "=I've sent the full preparation method for *{{ $('Code in JavaScript3').first().json.selectedRecipe }}* to satishkumarjayabal@gmail.com. Thanks, Have a good Day!",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        2928,
+        -208
+      ],
+      "id": "7af0b385-5cde-42ea-92b1-80f6fcadf460",
+      "name": "Send a message1",
+      "webhookId": "10ccd621-83c5-4619-b580-6c9061e08efe",
+      "credentials": {
+        "slackApi": {
+          "id": "NA89e64h7J2ubw6x",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Slack Trigger').first().json.channel }}",
+          "mode": "id"
+        },
+        "text": "=Thanks, Have a good Day",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        2704,
+        -16
+      ],
+      "id": "4e29264c-9299-489e-97a6-d46a41fdf880",
+      "name": "Send a message2",
+      "webhookId": "4924418f-cfd7-4711-8647-995c631801c5",
+      "credentials": {
+        "slackApi": {
+          "id": "NA89e64h7J2ubw6x",
+          "name": "Slack account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Slack Trigger": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Send message and wait for response1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Send message and wait for response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send message and wait for response": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send message and wait for response1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript2": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript3": {
+      "main": [
+        [
+          {
+            "node": "Send message and wait for response3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send message and wait for response3": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a message2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        [
+          {
+            "node": "Send a message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "9035b8e6-bdd8-4a44-990d-7b0ec17f5174",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "f1ff510f92c33901b053e008d39b02a341daa488a6eb44138d6dcf284013889f"
+  },
+  "nodeGroups": [],
+  "id": "tidGcm2RwssgqHHU",
+  "tags": []
+}
